@@ -67,6 +67,7 @@ const registerSchema = z.object({
 });
 
 const ManageEmployeesPage = () => {
+    const navigate = useNavigate();
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedEmployee, setSelectedEmployee] = useState(null);

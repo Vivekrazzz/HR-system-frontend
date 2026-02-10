@@ -40,7 +40,7 @@ const registerSchema = z.object({
   department: z.string().optional(),
   designation: z.string().optional(),
   date_of_joining: z.string().optional(),
-  role: z.enum(["employee", "admin"]),
+  role: z.enum(["employee", "admin", "manager", "hr"]),
   manager: z.string().optional(),
 }).refine((data) => {
   if (data.role === "employee" && (!data.manager || data.manager === "none")) {
@@ -271,6 +271,8 @@ const RegisterEmployeePage = () => {
                                                 </FormControl>
                                                 <SelectContent>
                                                     <SelectItem value="employee">Employee</SelectItem>
+                                                    <SelectItem value="manager">Manager</SelectItem>
+                                                    <SelectItem value="hr">HR</SelectItem>
                                                     <SelectItem value="admin">Admin</SelectItem>
                                                 </SelectContent>
                                             </Select>
@@ -293,26 +295,26 @@ const RegisterEmployeePage = () => {
                                                 <Select 
                                                     onValueChange={field.onChange} 
                                                     value={field.value || ""}
-                                                    disabled={selectedRole === 'admin' || selectedRole === 'manager'}
+                                                    disabled={selectedRole === 'admin'}
                                                 >
                                                     <FormControl>
                                                         <SelectTrigger className="bg-background">
-                                                            <SelectValue placeholder={(selectedRole === 'admin' || selectedRole === 'manager') ? "No manager required" : "Select a manager"} />
+                                                            <SelectValue placeholder={selectedRole === 'admin' ? "No manager required" : "Select a manager"} />
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
                                                         <SelectItem value="none">No Manager</SelectItem>
-                                                        {employees.filter(emp => emp.role === 'manager').map((emp) => (
+                                                        {employees.filter(emp => emp.role === 'manager' || emp.role === 'admin').map((emp) => (
                                                             <SelectItem key={emp.id} value={emp.id}>
-                                                                {emp.first_name} {emp.last_name} - {emp.department || 'No Dept'}
+                                                                {emp.first_name} {emp.last_name} - {emp.role.toUpperCase()}
                                                             </SelectItem>
                                                         ))}
                                                     </SelectContent>
                                                 </Select>
                                                 <FormDescription>
-                                                    {(selectedRole === 'admin' || selectedRole === 'manager') 
-                                                        ? "Administrators and Managers do not require a reporting manager." 
-                                                        : "Select the manager this employee reports to (Required for Employees)."
+                                                    {selectedRole === 'admin' 
+                                                        ? "System Administrators do not require a reporting manager." 
+                                                        : "Select the person this employee reports to. Managers and HR staff can also have reporting managers."
                                                     }
                                                 </FormDescription>
                                                 <FormMessage />

@@ -1,6 +1,20 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { 
+  format, 
+  startOfMonth, 
+  endOfMonth, 
+  startOfWeek, 
+  endOfWeek, 
+  eachDayOfInterval, 
+  isSameMonth, 
+  isSameDay, 
+  addMonths, 
+  subMonths, 
+  isWithinInterval, 
+  parseISO 
+} from "date-fns";
+import { 
   Users, 
   ClipboardList, 
   Plus, 
@@ -27,7 +41,12 @@ import {
   Layout,
   Paperclip,
   Download,
-  Filter
+  Filter,
+  ChevronLeft,
+  ChevronRight,
+  Plane,
+  Stethoscope,
+  Briefcase
 } from "lucide-react";
 import { cn, getAvatarUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -68,7 +87,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
-import { projectService, taskService } from "../services";
+import { projectService, taskService, leaveService } from "../services";
 import { toast } from "sonner";
 import ChatComponent from "../components/ChatComponent";
 
@@ -93,6 +112,12 @@ const ProjectDetailPage = () => {
     assigned_members: [],
     deadline: ""
   });
+
+  const [whosOut, setWhosOut] = useState([]);
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+
+  const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
+  const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
 
   const currentUser = useMemo(() => {
     try {
@@ -134,6 +159,13 @@ const ProjectDetailPage = () => {
       setProject(proj);
       const projTasks = await projectService.getProjectTasks(id);
       setTasks(projTasks);
+      
+      // Also fetch leaves for the calendar
+      const leaves = await leaveService.getWhosOut();
+      // Filter leaves to only show for project members
+      const memberIds = new Set(proj.members?.map(m => m.user) || []);
+      const memberLeaves = leaves.filter(l => memberIds.has(l.employee));
+      setWhosOut(memberLeaves);
     } catch (error) {
       console.error("Error fetching project details:", error);
       toast.error("Failed to load project details.");
@@ -364,6 +396,7 @@ const ProjectDetailPage = () => {
                     <TabsTrigger value="tasks">Tasks <Badge variant="secondary" className="ml-2 text-[10px] h-4 rounded-sm px-1 min-w-[1.5em]">{tasks.length}</Badge></TabsTrigger>
 
                     <TabsTrigger value="members">Team Members</TabsTrigger>
+                    <TabsTrigger value="calendar">Leave Calendar</TabsTrigger>
                     <TabsTrigger value="notifications">Notifications</TabsTrigger>
                     <TabsTrigger value="files">Files</TabsTrigger>
                     <TabsTrigger value="integrations">Integrations</TabsTrigger>
@@ -640,6 +673,148 @@ const ProjectDetailPage = () => {
                             </CardContent>
                          </Card>
                     </div>
+                </div>
+            </TabsContent>
+            
+            <TabsContent value="calendar" className="mt-6">
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                    {/* Calendar Main View */}
+                    <Card className="lg:col-span-3 border-none shadow-xl bg-white/50 backdrop-blur-sm overflow-hidden">
+                        <CardHeader className="flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle>Project Team Availability</CardTitle>
+                                <CardDescription>Shows approved leaves for current project members.</CardDescription>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <h3 className="text-sm font-semibold mr-4">{format(currentMonth, "MMMM yyyy")}</h3>
+                                <div className="flex gap-1">
+                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={prevMonth}><ChevronLeft className="h-4 w-4" /></Button>
+                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={nextMonth}><ChevronRight className="h-4 w-4" /></Button>
+                                </div>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="border border-border rounded-xl bg-background overflow-hidden shadow-sm">
+                                <div className="grid grid-cols-7 border-b bg-muted/20">
+                                    {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => (
+                                        <div key={day} className="py-2 text-center text-xs font-semibold text-muted-foreground uppercase">{day}</div>
+                                    ))}
+                                </div>
+                                <div className="grid grid-cols-7 divide-x divide-y border-t h-[500px]">
+                                    {(() => {
+                                        const monthStart = startOfMonth(currentMonth);
+                                        const monthEnd = endOfMonth(monthStart);
+                                        const startDate = startOfWeek(monthStart);
+                                        const endDate = endOfWeek(monthEnd);
+                                        const days = eachDayOfInterval({ start: startDate, end: endDate });
+
+                                        return days.map((day, i) => {
+                                            const dayLeaves = whosOut.filter(leave => {
+                                                const start = parseISO(leave.start_date);
+                                                const end = parseISO(leave.end_date);
+                                                return isWithinInterval(day, { start, end });
+                                            });
+
+                                            return (
+                                                <div 
+                                                    key={i} 
+                                                    className={cn(
+                                                        "p-1 flex flex-col gap-1 overflow-hidden transition-colors",
+                                                        !isSameMonth(day, monthStart) ? "bg-muted/30 text-muted-foreground/50" : "bg-card",
+                                                        isSameDay(day, new Date()) ? "bg-indigo-50/50" : ""
+                                                    )}
+                                                >
+                                                    <span className={cn(
+                                                        "text-[10px] font-medium inline-flex items-center justify-center h-5 w-5 rounded-full",
+                                                        isSameDay(day, new Date()) ? "bg-indigo-600 text-white shadow-sm" : ""
+                                                    )}>
+                                                        {format(day, "d")}
+                                                    </span>
+                                                    <div className="flex flex-col gap-0.5">
+                                                        {dayLeaves.map((leave, idx) => (
+                                                            <div 
+                                                                key={idx} 
+                                                                className="text-[9px] px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 truncate shadow-sm font-medium"
+                                                                title={`${leave.employee_details?.first_name} - ${leave.leave_type}`}
+                                                            >
+                                                                {leave.employee_details?.first_name}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            );
+                                        });
+                                    })()}
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Today's Out Sidebar */}
+                    <Card className="border-none shadow-xl bg-white/50 backdrop-blur-sm self-start">
+                        <CardHeader>
+                            <CardTitle className="text-base flex items-center gap-2">
+                                <Users className="h-4 w-4 text-indigo-500" />
+                                Out Today
+                            </CardTitle>
+                            <CardDescription className="text-xs">Project members on leave right now.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="space-y-4">
+                                {(() => {
+                                    const todayStr = format(new Date(), "yyyy-MM-dd");
+                                    const outToday = whosOut.filter(l => l.start_date <= todayStr && l.end_date >= todayStr);
+                                    
+                                    if (outToday.length === 0) {
+                                        return (
+                                            <div className="text-center py-10 flex flex-col items-center gap-2">
+                                                <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center">
+                                                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                                                </div>
+                                                <p className="text-sm text-muted-foreground font-medium">Full team is in!</p>
+                                            </div>
+                                        );
+                                    }
+
+                                    return outToday.map((leave) => (
+                                        <div key={leave.id} className="flex items-center gap-3 p-3 rounded-xl bg-background border border-border shadow-sm">
+                                            <Avatar className="h-9 w-9 border-2 border-background">
+                                                <AvatarImage src={getAvatarUrl(leave.employee_details?.avatar)} />
+                                                <AvatarFallback className="text-xs">
+                                                    {leave.employee_details?.first_name?.[0]}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="text-xs font-bold truncate">
+                                                    {leave.employee_details?.first_name} {leave.employee_details?.last_name}
+                                                </div>
+                                                <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                                                    <Plane className="h-2.5 w-2.5" />
+                                                    <span className="capitalize">{leave.leave_type}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ));
+                                })()}
+                            </div>
+
+                            <Separator className="my-6" />
+
+                            <div className="space-y-3">
+                                <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">Legend</h4>
+                                <div className="space-y-2">
+                                    <div className="flex items-center gap-2 text-[11px]">
+                                        <div className="h-2 w-2 rounded-full bg-indigo-600"></div>
+                                        <span>Current Day</span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-[11px]">
+                                        <div className="h-2 w-2 rounded-full bg-indigo-100 border border-indigo-200"></div>
+                                        <span>Scheduled Leave</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
                 </div>
             </TabsContent>
             

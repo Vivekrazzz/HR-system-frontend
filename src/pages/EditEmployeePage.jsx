@@ -54,7 +54,7 @@ const editEmployeeSchema = z.object({
   department: z.string().optional(),
   designation: z.string().optional(),
   date_of_joining: z.string().optional(),
-  role: z.enum(["employee", "admin"]),
+  role: z.enum(["employee", "admin", "manager", "hr"]),
   password: z.string().optional(), // Optional for editing
   manager: z.string().optional(),
 }).refine((data) => {
@@ -291,6 +291,8 @@ const EditEmployeePage = () => {
                                                     </FormControl>
                                                     <SelectContent className="rounded-xl border-none shadow-2xl">
                                                         <SelectItem value="employee">Staff Member</SelectItem>
+                                                        <SelectItem value="manager">Manager</SelectItem>
+                                                        <SelectItem value="hr">HR Professional</SelectItem>
                                                         <SelectItem value="admin">Administrator</SelectItem>
                                                     </SelectContent>
                                                 </Select>
@@ -309,26 +311,26 @@ const EditEmployeePage = () => {
                                                 <Select 
                                                     onValueChange={field.onChange} 
                                                     value={field.value || ""}
-                                                    disabled={selectedRole === 'admin' || selectedRole === 'manager'}
+                                                    disabled={selectedRole === 'admin'}
                                                 >
                                                     <FormControl>
                                                         <SelectTrigger className="rounded-xl bg-background/50 border-primary/10 h-10">
-                                                            <SelectValue placeholder={(selectedRole === 'admin' || selectedRole === 'manager') ? "Not required" : "Select Manager"} />
+                                                            <SelectValue placeholder={selectedRole === 'admin' ? "Not required" : "Select Manager"} />
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent className="rounded-xl border-none shadow-2xl">
                                                         <SelectItem value="none">No Manager</SelectItem>
-                                                        {employees.filter(emp => emp.role === 'manager' && emp.id !== id).map((emp) => (
+                                                        {employees.filter(emp => (emp.role === 'manager' || emp.role === 'admin') && emp.id !== id).map((emp) => (
                                                             <SelectItem key={emp.id} value={emp.id}>
-                                                                {emp.first_name} {emp.last_name} - {emp.department || 'No Dept'}
+                                                                {emp.first_name} {emp.last_name} - {emp.role.toUpperCase()}
                                                             </SelectItem>
                                                         ))}
                                                     </SelectContent>
                                                 </Select>
                                                 <FormDescription>
-                                                    {(selectedRole === 'admin' || selectedRole === 'manager') 
-                                                        ? "Administrators and Managers do not require a reporting manager." 
-                                                        : "Select the manager this employee reports to (Required for Employees)."
+                                                    {selectedRole === 'admin' 
+                                                        ? "System Administrators do not require a reporting manager." 
+                                                        : "Select the person this employee reports to. Managers and HR staff can also have reporting managers."
                                                     }
                                                 </FormDescription>
                                                 <FormMessage />

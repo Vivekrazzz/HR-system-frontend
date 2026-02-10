@@ -18,6 +18,7 @@ import ProjectInvitationsPage from './pages/ProjectInvitationsPage';
 import TaskDetailPage from './pages/TaskDetailPage';
 import TimeLogPage from './pages/TimeLogPage';
 import ProfilePage from './pages/ProfilePage';
+import LeavePage from './pages/LeavePage';
 import DashboardLayout from './components/DashboardLayout';
 import { Toaster } from "@/components/ui/sonner"
 
@@ -45,6 +46,7 @@ function App() {
                   <Route path="projects/:projectId/project/:taskId" element={<TaskDetailPage />} />
                   <Route path="invitations" element={<ProjectInvitationsPage />} />
                   <Route path="profile" element={<ProfilePage />} />
+                  <Route path="leave" element={<LeavePage />} />
                   <Route path="admin/manage" element={<ManageEmployeesPage />} />
                   <Route path="admin/edit/:id" element={<EditEmployeePage />} />
                   <Route path="admin/tasks" element={<AdminTasksPage />} />

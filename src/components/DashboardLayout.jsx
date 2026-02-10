@@ -21,6 +21,7 @@ import {
   User,
   Briefcase,
   Clock,
+  Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn, getAvatarUrl } from "@/lib/utils";
+import NotificationDropdown from "./NotificationDropdown";
 
 const SidebarContent = ({
   role,
@@ -112,6 +114,12 @@ const SidebarContent = ({
       href: "/dashboard/invitations",
       show: role !== "admin",
       count: inviteCount
+    },
+    {
+      label: "Leave Management",
+      icon: Calendar,
+      href: "/dashboard/leave",
+      show: true,
     },
   ];
 
@@ -252,10 +260,8 @@ const TopNavbar = ({ toggleCollapse, isMobile }) => {
           />
         </div>
 
-        <Button variant="ghost" size="icon" className="relative">
-          <Bell className="h-5 w-5" />
-          <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-red-600"></span>
-        </Button>
+        <NotificationDropdown />
+
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

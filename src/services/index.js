@@ -218,3 +218,45 @@ export const chatService = {
   }
 };
 
+export const leaveService = {
+  requestLeave: async (data) => {
+    const response = await api.post('/attendance/leaves/request/', data);
+    return response.data;
+  },
+  getMyLeaves: async () => {
+    const response = await api.get('/attendance/leaves/my/');
+    return response.data;
+  },
+  getSubordinateLeaves: async () => {
+    const response = await api.get('/attendance/leaves/subordinate/');
+    return response.data;
+  },
+  approveLeave: async (id, status) => {
+    const response = await api.patch(`/attendance/leaves/approve/${id}/`, { status });
+    return response.data;
+  },
+  getWhosOut: async () => {
+    const response = await api.get('/attendance/leaves/whos-out/');
+    return response.data;
+  }
+};
+
+export const notificationService = {
+  getNotifications: async () => {
+    const response = await api.get('/notifications/');
+    return response.data;
+  },
+  getUnreadCount: async () => {
+    const response = await api.get('/notifications/unread_count/');
+    return response.data;
+  },
+  markAsRead: async (id) => {
+    const response = await api.post(`/notifications/${id}/mark_as_read/`);
+    return response.data;
+  },
+  markAllAsRead: async () => {
+    const response = await api.post('/notifications/mark_all_as_read/');
+    return response.data;
+  }
+};
+
