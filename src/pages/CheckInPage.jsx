@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLocation } from '../hooks/useLocation';
 import { attendanceService } from '../services';
+import { toast } from "sonner";
 import LoadingSpinner from '../components/LoadingSpinner';
 
 import {
@@ -36,10 +37,10 @@ const CheckInPage = () => {
             });
             // Let the user see success state briefly or navigate immediately
             // Using alert for immediate feedback or we can rely on navigation
-            alert('Checked in successfully!');
+            toast.success('Checked in successfully!');
             navigate('/dashboard'); 
         } catch (err) {
-            alert(err.response?.data?.error || 'Check-in failed');
+            toast.error(err.response?.data?.error || 'Check-in failed');
         } finally {
             setLoading(false);
         }

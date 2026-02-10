@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLocation } from '../hooks/useLocation';
 import { attendanceService } from '../services';
+import { toast } from "sonner";
 import LoadingSpinner from '../components/LoadingSpinner';
 
 import {
@@ -33,10 +34,10 @@ const CheckOutPage = () => {
                 check_out_lng: lng,
                 check_out_note: note
             });
-            alert('Checked out successfully! Have a great evening.');
+            toast.success('Checked out successfully! Have a great evening.');
             navigate('/dashboard'); 
         } catch (err) {
-            alert(err.response?.data?.error || 'Check-out failed');
+            toast.error(err.response?.data?.error || 'Check-out failed');
         } finally {
             setLoading(false);
         }

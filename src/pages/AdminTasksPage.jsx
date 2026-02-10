@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { taskService } from '../services';
+import { toast } from "sonner";
 import LoadingSpinner from '../components/LoadingSpinner';
 
 import {
@@ -99,7 +100,7 @@ const AdminTasksPage = () => {
         e.preventDefault();
         
         if (!assignedTo) {
-            alert("Please select an employee");
+            toast.error("Please select an employee");
             return;
         }
 
@@ -122,7 +123,7 @@ const AdminTasksPage = () => {
             // Refresh list
             fetchData();
         } catch (err) {
-            alert('Error assigning task: ' + (err.response?.data?.detail || 'Check your permissions'));
+            toast.error('Error assigning task: ' + (err.response?.data?.detail || 'Check your permissions'));
         } finally {
             setSubmitting(false);
         }
@@ -133,8 +134,9 @@ const AdminTasksPage = () => {
         try {
             await taskService.deleteTask(id);
             setTasks(tasks.filter(t => t.id !== id));
+            toast.success("Task deleted");
         } catch (err) {
-            alert("Failed to delete task");
+            toast.error("Failed to delete task");
         }
     };
 

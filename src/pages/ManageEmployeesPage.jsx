@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { taskService, authService } from '../services';
+import { toast } from "sonner";
 import LoadingSpinner from '../components/LoadingSpinner';
 
 import {
@@ -54,9 +55,19 @@ const registerSchema = z.object({
   designation: z.string().optional(),
   date_of_joining: z.string().optional(),
   role: z.string().min(1, { message: "Role is required." }),
+  manager: z.string().optional(),
+}).refine((data) => {
+  if (data.role === "employee" && (!data.manager || data.manager === "none")) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Manager is required for employees",
+  path: ["manager"]
 });
 
 const ManageEmployeesPage = () => {
+    const navigate = useNavigate();
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedEmployee, setSelectedEmployee] = useState(null);
@@ -90,8 +101,17 @@ const ManageEmployeesPage = () => {
             designation: "",
             date_of_joining: new Date().toISOString().split('T')[0],
             role: "employee",
+            manager: "",
         },
     });
+
+    const selectedRole = form.watch("role");
+
+    useEffect(() => {
+        if (selectedRole === "admin" || selectedRole === "manager") {
+            form.setValue("manager", "none");
+        }
+    }, [selectedRole, form]);
 
     useEffect(() => {
         fetchEmployees();
@@ -120,7 +140,12 @@ const ManageEmployeesPage = () => {
         setRegisterResult(null);
         setRegisterError(null);
         try {
-            const data = await authService.registerEmployeeByAdmin(values);
+            const dataToSubmit = { ...values };
+            if (dataToSubmit.manager === "" || dataToSubmit.manager === "none") {
+                dataToSubmit.manager = null;
+            }
+            
+            const data = await authService.registerEmployeeByAdmin(dataToSubmit);
             setRegisterResult(data);
             form.reset(); 
             fetchEmployees(); // Refresh the list
@@ -152,7 +177,7 @@ const ManageEmployeesPage = () => {
             setPasswordCopied(true);
             setTimeout(() => setPasswordCopied(false), 3000);
         } catch (err) {
-            alert('Failed to copy password.');
+            toast.error('Failed to copy password.');
         }
     };
 
@@ -167,7 +192,7 @@ const ManageEmployeesPage = () => {
             const result = await authService.resetPassword(selectedEmployee.id);
             setResetPasswordResult(result);
         } catch (err) {
-            alert('Failed to reset password: ' + (err.response?.data?.error || 'Unknown error'));
+            toast.error('Failed to reset password: ' + (err.response?.data?.error || 'Unknown error'));
         } finally {
             setResettingPassword(false);
         }
@@ -179,7 +204,7 @@ const ManageEmployeesPage = () => {
                 await authService.deleteEmployee(id);
                 setEmployees(employees.filter(e => e.id !== id));
             } catch (err) {
-                alert('Failed to delete employee');
+                toast.error('Failed to delete employee');
             }
         }
     };
@@ -407,6 +432,7 @@ const ManageEmployeesPage = () => {
                                     />
                                 </div>
 
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <FormField
                                         control={form.control}
                                         name="role"
@@ -424,7 +450,7 @@ const ManageEmployeesPage = () => {
                                                                     field.onChange(val);
                                                                 }
                                                             }} 
-                                                            defaultValue={field.value}
+                                                            value={field.value}
                                                         >
                                                             <FormControl>
                                                                 <SelectTrigger>
@@ -473,6 +499,45 @@ const ManageEmployeesPage = () => {
                                             </FormItem>
                                         )}
                                     />
+
+                                    <FormField
+                                        control={form.control}
+                                        name="manager"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className={(selectedRole === 'admin' || selectedRole === 'manager') ? "text-muted-foreground" : ""}>
+                                                    Department Manager {selectedRole === 'employee' && <span className="text-destructive">*</span>}
+                                                </FormLabel>
+                                                <Select 
+                                                    onValueChange={field.onChange} 
+                                                    value={field.value || ""}
+                                                    disabled={selectedRole === 'admin' || selectedRole === 'manager'}
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder={(selectedRole === 'admin' || selectedRole === 'manager') ? "No manager required" : "Select a manager"} />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="none">No Manager</SelectItem>
+                                                        {employees.filter(emp => emp.role === 'manager').map(emp => (
+                                                            <SelectItem key={emp.id} value={emp.id}>
+                                                                {emp.first_name} {emp.last_name} - {emp.department || 'No Dept'}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormDescription>
+                                                    {(selectedRole === 'admin' || selectedRole === 'manager') 
+                                                        ? "Administrators and Managers do not require a reporting manager." 
+                                                        : "Select the manager this employee reports to (Required for Employees)."
+                                                    }
+                                                </FormDescription>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
 
                                 <DialogFooter>
                                     <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>Cancel</Button>
@@ -537,6 +602,16 @@ const ManageEmployeesPage = () => {
                                 <div>
                                     <label className="text-sm font-medium text-muted-foreground">Designation</label>
                                     <div className="p-2 bg-muted rounded-md">{selectedEmployee.designation || 'N/A'}</div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-sm font-medium text-muted-foreground">Reporting Manager</label>
+                                <div className="p-2 bg-muted rounded-md">
+                                    {selectedEmployee.manager_details ? 
+                                        `${selectedEmployee.manager_details.first_name} ${selectedEmployee.manager_details.last_name} (${selectedEmployee.manager_details.email})` : 
+                                        'No Manager Assigned'
+                                    }
                                 </div>
                             </div>
                             

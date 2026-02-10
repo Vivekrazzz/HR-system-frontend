@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useDispatch, useSelector } from 'react-redux';
+import { logoutUser } from '../store/slices/authSlice';
 import { projectService } from "../services";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -19,6 +21,7 @@ import {
   User,
   Briefcase,
   Clock,
+  Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +35,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn, getAvatarUrl } from "@/lib/utils";
+import NotificationDropdown from "./NotificationDropdown";
 
 const SidebarContent = ({
   role,
@@ -111,6 +115,12 @@ const SidebarContent = ({
       show: role !== "admin",
       count: inviteCount
     },
+    {
+      label: "Leave Management",
+      icon: Calendar,
+      href: "/dashboard/leave",
+      show: true,
+    },
   ];
 
   return (
@@ -184,7 +194,7 @@ const SidebarContent = ({
             isCollapsed ? "justify-center px-0" : "justify-start",
           )}
           onClick={() => {
-            localStorage.clear();
+            dispatch(logoutUser());
             window.location.href = "/";
           }}
           title="Logout"
@@ -198,8 +208,14 @@ const SidebarContent = ({
 };
 
 const TopNavbar = ({ toggleCollapse, isMobile }) => {
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const dispatch = useDispatch();
+  const { user } = useSelector((state) => state.auth);
   const { pathname } = useLocation();
+
+  const handleLogout = () => {
+    dispatch(logoutUser());
+    window.location.href = "/";
+  };
 
   // Simple breadcrumb logic
   const pathSegments = pathname.split("/").filter(Boolean);
@@ -244,16 +260,17 @@ const TopNavbar = ({ toggleCollapse, isMobile }) => {
           />
         </div>
 
-        <Button variant="ghost" size="icon" className="relative">
-          <Bell className="h-5 w-5" />
-          <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-red-600"></span>
-        </Button>
+        <NotificationDropdown />
+
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="rounded-full">
               <Avatar className="h-8 w-8">
-                <AvatarImage src="" alt={user.first_name} />
+                <AvatarImage 
+                    src={getAvatarUrl(user.avatar)} 
+                    alt={user.first_name} 
+                />
                 <AvatarFallback className="bg-primary text-primary-foreground">
                   {user.first_name ? user.first_name[0].toUpperCase() : "U"}
                 </AvatarFallback>
@@ -263,14 +280,14 @@ const TopNavbar = ({ toggleCollapse, isMobile }) => {
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>My Account</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Profile</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => window.location.href = "/dashboard/profile"}>
+              Profile
+            </DropdownMenuItem>
             <DropdownMenuItem>Settings</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => {
-                localStorage.clear();
-                window.location.href = "/";
-              }}
+              onClick={handleLogout}
             >
               Logout
             </DropdownMenuItem>

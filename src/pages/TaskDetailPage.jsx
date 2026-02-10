@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { taskService, projectService } from "../services";
 import { 
   ArrowLeft, 
@@ -40,6 +41,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import LoadingSpinner from "../components/LoadingSpinner";
+import ChatComponent from "../components/ChatComponent";
 
 const TaskDetailPage = () => {
   const { id, projectId, taskId } = useParams();
@@ -95,9 +97,9 @@ const TaskDetailPage = () => {
     try {
       await taskService.updateTask(actualTaskId, { status: newStatus });
       setTask({ ...task, status: newStatus });
-      alert("Status updated");
+      toast.success("Status updated");
     } catch (error) {
-      alert("Failed to update status");
+      toast.error("Failed to update status");
     }
   };
 
@@ -111,9 +113,9 @@ const TaskDetailPage = () => {
       setTask({ ...task, ...editData, deadline: payload.deadline });
       setIsEditing(false);
       setIsAssignModalOpen(false); // Close assign modal if open as part of save
-      alert("Task updated successfully");
+      toast.success("Task updated successfully");
     } catch (error) {
-      alert("Failed to update task");
+      toast.error("Failed to update task");
     }
   };
 
@@ -122,9 +124,9 @@ const TaskDetailPage = () => {
       await taskService.updateTask(actualTaskId, { assigned_members: selectedSubscribers });
       setIsAssignModalOpen(false);
       fetchData();
-      alert("Assignees updated");
+      toast.success("Assignees updated");
     } catch (error) {
-      alert("Failed to update assignees");
+      toast.error("Failed to update assignees");
     }
   };
 
@@ -132,14 +134,14 @@ const TaskDetailPage = () => {
     if (!window.confirm("Are you sure you want to delete this task?")) return;
     try {
       await taskService.deleteTask(actualTaskId);
-      alert("Task deleted");
+      toast.success("Task deleted");
       if (projectId) {
         navigate(`/dashboard/projects/${projectId}`);
       } else {
         navigate(-1);
       }
     } catch (error) {
-      alert("Failed to delete task");
+      toast.error("Failed to delete task");
     }
   };
 
@@ -258,18 +260,6 @@ const TaskDetailPage = () => {
                 </>
               )}
             </CardHeader>
-          </Card>
-
-          {/* Activity/Comments Placeholder */}
-          <Card className="border-dashed">
-             <CardHeader>
-               <CardTitle className="text-sm flex items-center gap-2">
-                 <MessageSquare className="h-4 w-4" /> Comments & Activity
-               </CardTitle>
-             </CardHeader>
-             <CardContent className="h-40 flex items-center justify-center text-muted-foreground text-xs italic">
-               Comment system coming soon...
-             </CardContent>
           </Card>
         </div>
 

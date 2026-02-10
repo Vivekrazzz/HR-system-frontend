@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { taskService, attendanceService, projectService } from '../services';
 import { useLocation } from '../hooks/useLocation';
 import LoadingSpinner from './LoadingSpinner';
+import { toast } from 'sonner';
 
 import {
   Card,
@@ -46,11 +47,33 @@ import {
 } from "lucide-react";
 
 const EmployeeDashboard = () => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const [user, setUser] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem('user') || '{}');
+        } catch {
+            return {};
+        }
+    });
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(true);
     const navigate = useNavigate();
     
+    useEffect(() => {
+        const handleUserUpdate = () => {
+            try {
+                setUser(JSON.parse(localStorage.getItem('user') || '{}'));
+            } catch (error) {
+                console.error("Failed to update user", error);
+            }
+        };
+        window.addEventListener('user-update', handleUserUpdate);
+        window.addEventListener('storage', handleUserUpdate);
+        return () => {
+            window.removeEventListener('user-update', handleUserUpdate);
+            window.removeEventListener('storage', handleUserUpdate);
+        };
+    }, []);
+
     // Attendance State
     const { lat, lng, error: geoError, refresh: refreshLocation } = useLocation();
     const [attendanceMode, setAttendanceMode] = useState('in'); // 'in' or 'out'
@@ -58,6 +81,8 @@ const EmployeeDashboard = () => {
     const [submittingAttendance, setSubmittingAttendance] = useState(false);
     const [attendanceStatus, setAttendanceStatus] = useState(null);
     const [invitations, setInvitations] = useState([]);
+    const [checkInTime, setCheckInTime] = useState(null);
+    const [elapsedTime, setElapsedTime] = useState(0);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -72,6 +97,11 @@ const EmployeeDashboard = () => {
                 setInvitations(invitesData);
                 if (statusData.is_checked_in) {
                     setAttendanceMode('out');
+                    // Set check-in time from active entry
+                    const activeEntry = statusData.attendance?.entries?.find(e => !e.check_out);
+                    if (activeEntry) {
+                        setCheckInTime(new Date(activeEntry.check_in));
+                    }
                 } else {
                     setAttendanceMode('in');
                 }
@@ -83,6 +113,19 @@ const EmployeeDashboard = () => {
         };
         fetchData();
     }, []);
+
+    // Timer effect for elapsed time
+    useEffect(() => {
+        if (!checkInTime) return;
+        
+        const interval = setInterval(() => {
+            const now = new Date();
+            const diff = Math.floor((now - checkInTime) / 1000); // seconds
+            setElapsedTime(diff);
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [checkInTime]);
 
     const handleAcceptInvite = async (inviteId) => {
         try {
@@ -150,7 +193,20 @@ const EmployeeDashboard = () => {
                     location_in: cityName,
                     check_in_note: attendanceNote
                 });
-                alert('Checked in successfully!');
+                
+                // Show success toast with green theme
+                toast.success('Checked in successfully!', {
+                    description: `Welcome! Your session has started at ${cityName}`,
+                    duration: 4000,
+                    style: {
+                        background: '#10b981',
+                        color: 'white',
+                        border: 'none'
+                    }
+                });
+                
+                // Set check-in time to start timer
+                setCheckInTime(new Date());
                 setAttendanceMode('out');
             } else {
                 await attendanceService.checkOut({
@@ -159,7 +215,24 @@ const EmployeeDashboard = () => {
                     location_out: cityName,
                     check_out_note: attendanceNote
                 });
-                alert('Checked out successfully!');
+                
+                // Format elapsed time
+                const hours = Math.floor(elapsedTime / 3600);
+                const minutes = Math.floor((elapsedTime % 3600) / 60);
+                const timeWorked = `${hours}h ${minutes}m`;
+                
+                toast.success('Checked out successfully!', {
+                    description: `Great work! You worked for ${timeWorked} today`,
+                    duration: 4000,
+                    style: {
+                        background: '#10b981',
+                        color: 'white',
+                        border: 'none'
+                    }
+                });
+                
+                setCheckInTime(null);
+                setElapsedTime(0);
                 setAttendanceMode('in');
             }
             setAttendanceNote('');
@@ -168,7 +241,7 @@ const EmployeeDashboard = () => {
             const updatedStatus = await attendanceService.getStatus();
             setAttendanceStatus(updatedStatus);
         } catch (err) {
-            alert(err.response?.data?.error || 'Attendance submission failed');
+            toast.error(err.response?.data?.error || 'Attendance submission failed');
         } finally {
             setSubmittingAttendance(false);
         }
@@ -231,7 +304,7 @@ const EmployeeDashboard = () => {
     ];
 
     return (
-        <div className="space-y-10 animate-in fade-in duration-700 pb-10">
+        <div className="space-y-8 pb-10">
             {invitations.length > 0 && (
                 <div className="grid gap-4">
                     {invitations.map(invite => (
@@ -274,52 +347,45 @@ const EmployeeDashboard = () => {
                     ))}
                 </div>
             )}
-            {/* Super Hero Welcome Section */}
-            <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-primary via-blue-600 to-indigo-700 p-8 md:p-12 text-white shadow-2xl shadow-primary/20">
-                <div className="absolute top-0 right-0 -m-20 w-80 h-80 bg-white/10 rounded-full blur-3xl" />
-                <div className="absolute bottom-0 left-0 -m-20 w-64 h-64 bg-black/10 rounded-full blur-3xl" />
+            {/* Clean Premium Hero */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 p-10 text-white shadow-lg">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl" />
+                <div className="absolute bottom-0 left-0 w-48 h-48 bg-black/5 rounded-full blur-3xl" />
                 
-                <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
-                    <div className="space-y-4 max-w-2xl">
-                        <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest border border-white/20">
-                            <Activity className="h-3.5 w-3.5 text-blue-200" />
-                            Employee Portal Dashboard
-                        </div>
-                        <h1 className="text-4xl md:text-5xl font-black tracking-tight leading-tight">
-                            Hey {user.first_name || 'Team Member'}, <br />
-                            <span className="text-blue-100/80">Great to see you!</span>
+                <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                    <div className="space-y-3">
+                        <h1 className="text-3xl md:text-4xl font-bold">
+                            Welcome back, {user.first_name || 'Team Member'}!
                         </h1>
-                        <p className="text-lg text-blue-50/80 font-medium max-w-lg">
-                            Keep pushing forward. You've got {tasks.filter(t => t.status !== 'completed').length} updates waiting for your attention today.
+                        <p className="text-white/90">
+                            You have <span className="font-semibold">{tasks.filter(t => t.status !== 'completed').length}</span> active tasks
                         </p>
                     </div>
                     
-                    <div className="flex items-center gap-4 bg-white/10 backdrop-blur-xl p-6 rounded-3xl border border-white/20 shadow-xl self-stretch md:self-auto">
-                        <div className="p-3 bg-white/20 rounded-2xl">
-                            <Calendar className="h-8 w-8" />
-                        </div>
+                    <div className="flex items-center gap-3 bg-white/10 px-5 py-3 rounded-xl backdrop-blur-sm">
+                        <Calendar className="h-6 w-6" />
                         <div>
-                            <div className="text-xs font-black uppercase tracking-tighter opacity-60">System Date</div>
-                            <div className="text-xl font-black whitespace-nowrap">
-                                {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            <div className="text-xs opacity-80">Today</div>
+                            <div className="font-bold">
+                                {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                             </div>
-                            <div className="text-xs font-bold text-blue-200">{new Date().toLocaleDateString('en-US', { weekday: 'long' })}</div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* Quick Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+            {/* Stats Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {stats.map((stat, i) => (
-                    <Card key={i} className="border-primary/5 shadow-sm hover:shadow-xl hover:shadow-primary/5 transition-all duration-300 rounded-3xl group overflow-hidden">
-                        <CardContent className="p-6 flex items-center justify-between">
-                            <div className="space-y-1">
-                                <p className="text-xs font-black uppercase tracking-[0.15em] text-muted-foreground">{stat.label}</p>
-                                <p className="text-3xl font-black text-foreground">{stat.value}</p>
+                    <Card key={i} className="border-none shadow-md hover:shadow-lg transition-shadow rounded-xl">
+                        <CardContent className="p-5 flex items-center justify-between">
+                            <div>
+                                <p className="text-xs font-semibold uppercase text-muted-foreground mb-1">{stat.label}</p>
+                                <p className="text-2xl font-bold">{stat.value}</p>
                             </div>
-                            <div className={`p-4 ${stat.bg} ${stat.color} rounded-2xl group-hover:scale-110 transition-transform duration-500`}>
-                                <stat.icon className="h-6 w-6" />
+                            <div className={`p-3 ${stat.bg} ${stat.color} rounded-lg`}>
+                                <stat.icon className="h-5 w-5" />
                             </div>
                         </CardContent>
                     </Card>
@@ -457,6 +523,12 @@ const EmployeeDashboard = () => {
                                     {(() => {
                                         const activeEntry = attendanceStatus.attendance.entries.find(e => !e.check_out);
                                         if (!activeEntry) return null;
+                                        
+                                        // Format elapsed time
+                                        const hours = Math.floor(elapsedTime / 3600);
+                                        const minutes = Math.floor((elapsedTime % 3600) / 60);
+                                        const seconds = elapsedTime % 60;
+                                        
                                         return (
                                             <>
                                                 <div className="flex items-center justify-between">
@@ -468,6 +540,20 @@ const EmployeeDashboard = () => {
                                                         {new Date(activeEntry.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                     </span>
                                                 </div>
+                                                
+                                                {/* Timer Countdown */}
+                                                {checkInTime && (
+                                                    <div className="flex items-center justify-between bg-white/10 rounded-xl p-3 border border-white/20">
+                                                        <div className="flex items-center gap-2">
+                                                            <Timer className="h-4 w-4 text-emerald-300 animate-pulse" />
+                                                            <span className="text-xs font-bold text-white/90">Time Elapsed</span>
+                                                        </div>
+                                                        <span className="text-lg font-black text-white tabular-nums">
+                                                            {String(hours).padStart(2, '0')}:{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                
                                                 {activeEntry.location_in && (
                                                     <div className="flex items-center gap-2 text-xs text-white/70">
                                                         <MapPin className="h-3 w-3" />

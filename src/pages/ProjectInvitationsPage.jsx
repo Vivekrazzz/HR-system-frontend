@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { projectService } from "../services";
+import { toast } from "sonner";
 import { 
   Bell, 
   Check, 
@@ -45,10 +46,10 @@ const ProjectInvitationsPage = () => {
       await projectService.acceptInvitation(id);
       setInvitations(invitations.filter(invite => invite.id !== id));
       window.dispatchEvent(new Event('storage'));
-      alert("Invitation accepted!");
+      toast.success("Invitation accepted!");
       // Optionally redirect to project or refresh
     } catch (error) {
-      alert("Failed to accept invitation.");
+      toast.error("Failed to accept invitation.");
     }
   };
 
@@ -58,9 +59,9 @@ const ProjectInvitationsPage = () => {
       await projectService.rejectInvitation(id);
       setInvitations(invitations.filter(invite => invite.id !== id));
       window.dispatchEvent(new Event('storage'));
-      alert("Invitation rejected.");
+      toast.success("Invitation rejected.");
     } catch (error) {
-      alert("Failed to reject invitation.");
+      toast.error("Failed to reject invitation.");
     }
   };
 
