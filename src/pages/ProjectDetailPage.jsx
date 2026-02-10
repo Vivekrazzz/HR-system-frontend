@@ -70,6 +70,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { projectService, taskService } from "../services";
 import { toast } from "sonner";
+import ChatComponent from "../components/ChatComponent";
 
 const ProjectDetailPage = () => {
   const { id } = useParams();
@@ -320,9 +321,12 @@ const ProjectDetailPage = () => {
              <Filter className="h-4 w-4" /> Filter
            </Button>
            {(project.created_by === (currentUser.id || currentUser._id) || currentUser.role === 'admin') && (
-            <Button size="sm" onClick={() => setIsTaskModalOpen(true)} className="gap-2">
-                <Plus className="h-4 w-4" /> Create New
-            </Button>
+            <div className="flex gap-2">
+
+                <Button size="sm" onClick={() => setIsTaskModalOpen(true)} className="gap-2">
+                    <Plus className="h-4 w-4" /> Create New
+                </Button>
+            </div>
            )}
         </div>
       </div>
@@ -358,7 +362,7 @@ const ProjectDetailPage = () => {
                 <TabsList className="w-auto inline-flex h-10 items-center justify-start rounded-md bg-muted p-1 text-muted-foreground">
                     <TabsTrigger value="overview">Overview</TabsTrigger>
                     <TabsTrigger value="tasks">Tasks <Badge variant="secondary" className="ml-2 text-[10px] h-4 rounded-sm px-1 min-w-[1.5em]">{tasks.length}</Badge></TabsTrigger>
-                    <TabsTrigger value="discussions">Discussions</TabsTrigger>
+
                     <TabsTrigger value="members">Team Members</TabsTrigger>
                     <TabsTrigger value="notifications">Notifications</TabsTrigger>
                     <TabsTrigger value="files">Files</TabsTrigger>
@@ -471,34 +475,14 @@ const ProjectDetailPage = () => {
 
                     {/* Right Column (Sidebar) */}
                     <div className="space-y-6">
-                        {/* Team Chat / Members List */}
-                        <Card>
-                            <CardHeader className="pb-3 flex flex-row items-center justify-between space-y-0">
-                                <CardTitle className="text-base font-semibold">Team members</CardTitle>
-                                <Button variant="ghost" size="icon" className="h-8 w-8"><MoreVertical className="h-4 w-4" /></Button>
-                            </CardHeader>
-                            <CardContent className="grid gap-4">
-                                {acceptedMembers.slice(0, 4).map(member => (
-                                    <div key={member.user} className="flex items-center justify-between">
-                                        <div className="flex items-center gap-3">
-                                            <div className="relative">
-                                                <Avatar className="h-9 w-9">
-                                                    <AvatarImage src={getAvatarUrl(member.user_details?.avatar)} />
-                                                    <AvatarFallback>{member.user_details?.first_name?.[0]}</AvatarFallback>
-                                                </Avatar>
-                                                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-background rounded-full"></span>
-                                            </div>
-                                            <div>
-                                                <div className="text-sm font-medium leading-none">{member.user_details?.first_name}</div>
-                                                <div className="text-xs text-muted-foreground mt-1">Online</div>
-                                            </div>
-                                        </div>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8"><MessageSquare className="h-4 w-4 text-muted-foreground" /></Button>
-                                    </div>
-                                ))}
-                                <Button variant="outline" className="w-full text-xs" onClick={() => document.querySelector('[value="members"]').click()}>View all members</Button>
-                            </CardContent>
-                        </Card>
+                        {/* Live Team Chat Widget */}
+                        <div className="h-[550px]">
+                            <ChatComponent 
+                                projectId={id} 
+                                title="Team Chat" 
+                                className="h-full shadow-md border-zinc-200/60"
+                            />
+                        </div>
 
                         {/* Recent Activity */}
                         <Card>
@@ -659,12 +643,7 @@ const ProjectDetailPage = () => {
                 </div>
             </TabsContent>
             
-            <TabsContent value="discussions" className="mt-6">
-                <div className="flex flex-col items-center justify-center h-[300px] border border-dashed rounded-xl bg-muted/20">
-                    <MessageSquare className="h-10 w-10 text-muted-foreground/50 mb-3" />
-                    <p className="font-medium text-muted-foreground">Discussions functionality coming soon.</p>
-                </div>
-            </TabsContent>
+
             <TabsContent value="files" className="mt-6">
                 <div className="flex flex-col items-center justify-center h-[300px] border border-dashed rounded-xl bg-muted/20">
                      <Paperclip className="h-10 w-10 text-muted-foreground/50 mb-3" />

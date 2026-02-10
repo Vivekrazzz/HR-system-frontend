@@ -41,6 +41,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import LoadingSpinner from "../components/LoadingSpinner";
+import ChatComponent from "../components/ChatComponent";
 
 const TaskDetailPage = () => {
   const { id, projectId, taskId } = useParams();
@@ -259,18 +260,6 @@ const TaskDetailPage = () => {
                 </>
               )}
             </CardHeader>
-          </Card>
-
-          {/* Activity/Comments Placeholder */}
-          <Card className="border-dashed">
-             <CardHeader>
-               <CardTitle className="text-sm flex items-center gap-2">
-                 <MessageSquare className="h-4 w-4" /> Comments & Activity
-               </CardTitle>
-             </CardHeader>
-             <CardContent className="h-40 flex items-center justify-center text-muted-foreground text-xs italic">
-               Comment system coming soon...
-             </CardContent>
           </Card>
         </div>
 

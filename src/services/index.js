@@ -207,3 +207,14 @@ export const timeLogService = {
   }
 };
 
+export const chatService = {
+  getMessages: async (params) => {
+    const response = await api.get('/chat/messages/', { params });
+    return response.data;
+  },
+  sendMessage: async (data) => {
+    const response = await api.post('/chat/messages/', data);
+    return response.data;
+  }
+};
+
