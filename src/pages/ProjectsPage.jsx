@@ -24,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Tabs,
   TabsContent,
@@ -52,8 +60,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+import { cn, getAvatarUrl } from "@/lib/utils";
 import { projectService } from "../services";
+import { toast } from "sonner";
 
 const ProjectsPage = () => {
   const [projects, setProjects] = useState([]);
@@ -93,9 +102,9 @@ const ProjectsPage = () => {
       setIsCreateModalOpen(false);
       setNewProject({ name: "", company_name: "", description: "" });
       fetchData();
-      alert("Project created successfully");
+      toast.success("Project created successfully");
     } catch (error) {
-      alert("Failed to create project.");
+      toast.error("Failed to create project.");
     }
   };
 
@@ -111,13 +120,14 @@ const ProjectsPage = () => {
       await projectService.updateProject(editingProject.id, {
         name: editingProject.name,
         company_name: editingProject.company_name,
-        description: editingProject.description
+        description: editingProject.description,
+        status: editingProject.status
       });
       setIsEditModalOpen(false);
       fetchData();
-      alert("Project updated successfully");
+      toast.success("Project updated successfully");
     } catch (error) {
-      alert("Failed to update project.");
+      toast.error("Failed to update project.");
     }
   };
 
@@ -126,11 +136,125 @@ const ProjectsPage = () => {
       try {
         await projectService.deleteProject(id);
         fetchData();
-        alert("Project deleted successfully");
+        toast.success("Project deleted successfully");
       } catch (error) {
-        alert("Failed to delete project.");
+        toast.error("Failed to delete project.");
       }
     }
+  };
+
+  const renderProjects = (status) => {
+    const filteredProjects = projects.filter(p => (p.status || 'ongoing') === status);
+
+    if (filteredProjects.length === 0) {
+      return (
+        <div className="flex flex-col items-center justify-center py-12 text-center border rounded-lg bg-background/50 border-dashed">
+          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-4">
+            <Briefcase className="h-6 w-6 text-muted-foreground" />
+          </div>
+          <h3 className="text-lg font-medium">No {status} projects found</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            {status === 'ongoing' 
+              ? "You don't have any ongoing projects." 
+              : "You haven't completed any projects yet."}
+          </p>
+          {status === 'ongoing' && (
+             <Button variant="outline" onClick={() => setIsCreateModalOpen(true)}>Create a project</Button>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {filteredProjects.map((project) => {
+          const myMembership = project.members?.find(m => m.user === (currentUser.id || currentUser._id));
+          const isPending = myMembership?.status === 'pending';
+
+          return (
+            <Card key={project.id} className={cn("overflow-hidden hover:shadow-md transition-shadow relative", isPending && "border-primary/50 bg-primary/5")}>
+              {isPending && (
+                <div className="absolute top-0 right-0 p-2">
+                  <Badge className="bg-primary text-primary-foreground animate-pulse">Invitation</Badge>
+                </div>
+              )}
+              <CardHeader className="pb-3">
+                <div className="flex justify-between items-start mb-2">
+                  <Badge variant="secondary" className="font-normal capitalize">{project.company_name}</Badge>
+                  {(project.created_by === (currentUser.id || currentUser._id) || currentUser.role === 'admin') && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleEditClick(project)} className="gap-2 cursor-pointer">
+                          <Edit className="h-4 w-4" />
+                          Edit Project
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => handleDeleteProject(project.id)} className="gap-2 cursor-pointer text-destructive focus:text-destructive">
+                          <Trash2 className="h-4 w-4" />
+                          Delete Project
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
+                <CardTitle className="text-xl">{project.name}</CardTitle>
+                <CardDescription className="line-clamp-2">
+                  {project.description || "No description provided."}
+                </CardDescription>
+              </CardHeader>
+                <CardContent className="pb-3 text-sm">
+                  <div className="flex flex-col gap-4">
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>Progress</span>
+                        <span>{project.progress || 0}%</span>
+                      </div>
+                      <Progress value={project.progress || 0} className="h-1.5" />
+                    </div>
+                    
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center -space-x-2">
+                        {project.members?.slice(0, 4).map((member) => (
+                          <Avatar key={member.id} className="h-8 w-8 border-2 border-background">
+                            <AvatarImage 
+                              src={getAvatarUrl(member.user_details?.avatar)} 
+                              alt={member.user_details?.first_name} 
+                            />
+                            <AvatarFallback className="text-xs">
+                              {member.user_details?.first_name?.[0]}{member.user_details?.last_name?.[0]}
+                            </AvatarFallback>
+                          </Avatar>
+                        ))}
+                        {(project.members?.length || 0) > 4 && (
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-medium">
+                            +{project.members.length - 4}
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="flex items-center gap-1 text-muted-foreground text-xs">
+                        <Clock className="h-3 w-3" />
+                        <span>{new Date(project.created_at).toLocaleDateString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              <CardFooter className="pt-3 border-t bg-muted/30">
+                <Button variant={isPending ? "default" : "ghost"} className="w-full justify-between" onClick={() => navigate(`/dashboard/projects/${project.id}`)}>
+                  {isPending ? "Review Invitation" : "View Project"}
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardFooter>
+            </Card>
+          );
+        })}
+      </div>
+    );
   };
 
   if (loading) {
@@ -203,80 +327,18 @@ const ProjectsPage = () => {
         </Dialog>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {projects.length === 0 ? (
-          <div className="col-span-full flex flex-col items-center justify-center py-12 text-center border rounded-lg bg-background/50 border-dashed">
-            <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-4">
-              <Briefcase className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <h3 className="text-lg font-medium">No projects found</h3>
-            <p className="text-sm text-muted-foreground mb-4">You haven't created or joined any projects yet.</p>
-            <Button variant="outline" onClick={() => setIsCreateModalOpen(true)}>Create your first project</Button>
-          </div>
-        ) : (
-          projects.map((project) => {
-            const myMembership = project.members?.find(m => m.user === (currentUser.id || currentUser._id));
-            const isPending = myMembership?.status === 'pending';
-
-            return (
-              <Card key={project.id} className={cn("overflow-hidden hover:shadow-md transition-shadow relative", isPending && "border-primary/50 bg-primary/5")}>
-                {isPending && (
-                  <div className="absolute top-0 right-0 p-2">
-                    <Badge className="bg-primary text-primary-foreground animate-pulse">Invitation</Badge>
-                  </div>
-                )}
-                <CardHeader className="pb-3">
-                  <div className="flex justify-between items-start mb-2">
-                    <Badge variant="secondary" className="font-normal capitalize">{project.company_name}</Badge>
-                    {(project.created_by === (currentUser.id || currentUser._id) || currentUser.role === 'admin') && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleEditClick(project)} className="gap-2 cursor-pointer">
-                            <Edit className="h-4 w-4" />
-                            Edit Project
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => handleDeleteProject(project.id)} className="gap-2 cursor-pointer text-destructive focus:text-destructive">
-                            <Trash2 className="h-4 w-4" />
-                            Delete Project
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </div>
-                  <CardTitle className="text-xl">{project.name}</CardTitle>
-                  <CardDescription className="line-clamp-2">
-                    {project.description || "No description provided."}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pb-3 text-sm">
-                  <div className="flex items-center gap-4 text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Users className="h-4 w-4" />
-                      <span>{project.members?.length || 0} Members</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Clock className="h-4 w-4" />
-                      <span>{new Date(project.created_at).toLocaleDateString()}</span>
-                    </div>
-                  </div>
-                </CardContent>
-                <CardFooter className="pt-3 border-t bg-muted/30">
-                  <Button variant={isPending ? "default" : "ghost"} className="w-full justify-between" onClick={() => navigate(`/dashboard/projects/${project.id}`)}>
-                    {isPending ? "Review Invitation" : "View Project"}
-                    <ArrowRight className="h-4 w-4 ml-2" />
-                  </Button>
-                </CardFooter>
-              </Card>
-            );
-          })
-        )}
-      </div>
+      <Tabs defaultValue="ongoing" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 lg:w-[400px]">
+          <TabsTrigger value="ongoing">Ongoing</TabsTrigger>
+          <TabsTrigger value="completed">Completed</TabsTrigger>
+        </TabsList>
+        <TabsContent value="ongoing" className="mt-6">
+           {renderProjects('ongoing')}
+        </TabsContent>
+        <TabsContent value="completed" className="mt-6">
+           {renderProjects('completed')}
+        </TabsContent>
+      </Tabs>
 
       {/* Edit Project Dialog */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
@@ -315,6 +377,21 @@ const ProjectsPage = () => {
                     value={editingProject.description || ""}
                     onChange={(e) => setEditingProject({...editingProject, description: e.target.value})}
                   />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="edit-status">Status</Label>
+                  <Select 
+                    onValueChange={(value) => setEditingProject({...editingProject, status: value})} 
+                    defaultValue={editingProject.status || "ongoing"}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ongoing">Ongoing</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <DialogFooter>

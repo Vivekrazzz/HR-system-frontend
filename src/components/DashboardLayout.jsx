@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useDispatch, useSelector } from 'react-redux';
+import { logoutUser } from '../store/slices/authSlice';
 import { projectService } from "../services";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -32,7 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn, getAvatarUrl } from "@/lib/utils";
 
 const SidebarContent = ({
   role,
@@ -184,7 +186,7 @@ const SidebarContent = ({
             isCollapsed ? "justify-center px-0" : "justify-start",
           )}
           onClick={() => {
-            localStorage.clear();
+            dispatch(logoutUser());
             window.location.href = "/";
           }}
           title="Logout"
@@ -198,8 +200,14 @@ const SidebarContent = ({
 };
 
 const TopNavbar = ({ toggleCollapse, isMobile }) => {
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const dispatch = useDispatch();
+  const { user } = useSelector((state) => state.auth);
   const { pathname } = useLocation();
+
+  const handleLogout = () => {
+    dispatch(logoutUser());
+    window.location.href = "/";
+  };
 
   // Simple breadcrumb logic
   const pathSegments = pathname.split("/").filter(Boolean);
@@ -253,7 +261,10 @@ const TopNavbar = ({ toggleCollapse, isMobile }) => {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="rounded-full">
               <Avatar className="h-8 w-8">
-                <AvatarImage src="" alt={user.first_name} />
+                <AvatarImage 
+                    src={getAvatarUrl(user.avatar)} 
+                    alt={user.first_name} 
+                />
                 <AvatarFallback className="bg-primary text-primary-foreground">
                   {user.first_name ? user.first_name[0].toUpperCase() : "U"}
                 </AvatarFallback>
@@ -263,14 +274,14 @@ const TopNavbar = ({ toggleCollapse, isMobile }) => {
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>My Account</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Profile</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => window.location.href = "/dashboard/profile"}>
+              Profile
+            </DropdownMenuItem>
             <DropdownMenuItem>Settings</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => {
-                localStorage.clear();
-                window.location.href = "/";
-              }}
+              onClick={handleLogout}
             >
               Logout
             </DropdownMenuItem>

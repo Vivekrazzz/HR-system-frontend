@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { taskService, authService } from '../services';
+import { toast } from "sonner";
 import LoadingSpinner from '../components/LoadingSpinner';
 
 import {
@@ -152,7 +153,7 @@ const ManageEmployeesPage = () => {
             setPasswordCopied(true);
             setTimeout(() => setPasswordCopied(false), 3000);
         } catch (err) {
-            alert('Failed to copy password.');
+            toast.error('Failed to copy password.');
         }
     };
 
@@ -167,7 +168,7 @@ const ManageEmployeesPage = () => {
             const result = await authService.resetPassword(selectedEmployee.id);
             setResetPasswordResult(result);
         } catch (err) {
-            alert('Failed to reset password: ' + (err.response?.data?.error || 'Unknown error'));
+            toast.error('Failed to reset password: ' + (err.response?.data?.error || 'Unknown error'));
         } finally {
             setResettingPassword(false);
         }
@@ -179,7 +180,7 @@ const ManageEmployeesPage = () => {
                 await authService.deleteEmployee(id);
                 setEmployees(employees.filter(e => e.id !== id));
             } catch (err) {
-                alert('Failed to delete employee');
+                toast.error('Failed to delete employee');
             }
         }
     };

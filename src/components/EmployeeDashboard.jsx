@@ -46,11 +46,33 @@ import {
 } from "lucide-react";
 
 const EmployeeDashboard = () => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const [user, setUser] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem('user') || '{}');
+        } catch {
+            return {};
+        }
+    });
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(true);
     const navigate = useNavigate();
     
+    useEffect(() => {
+        const handleUserUpdate = () => {
+            try {
+                setUser(JSON.parse(localStorage.getItem('user') || '{}'));
+            } catch (error) {
+                console.error("Failed to update user", error);
+            }
+        };
+        window.addEventListener('user-update', handleUserUpdate);
+        window.addEventListener('storage', handleUserUpdate);
+        return () => {
+            window.removeEventListener('user-update', handleUserUpdate);
+            window.removeEventListener('storage', handleUserUpdate);
+        };
+    }, []);
+
     // Attendance State
     const { lat, lng, error: geoError, refresh: refreshLocation } = useLocation();
     const [attendanceMode, setAttendanceMode] = useState('in'); // 'in' or 'out'

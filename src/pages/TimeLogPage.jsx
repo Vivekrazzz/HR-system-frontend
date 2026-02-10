@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { timeLogService, taskService } from '../services';
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,10 +96,10 @@ const TimeLogPage = () => {
     try {
       if (editingLog) {
         await timeLogService.updateTimeLog(editingLog.id, formData);
-        alert('Time log updated successfully!');
+        toast.success('Time log updated successfully!');
       } else {
         await timeLogService.createTimeLog(formData);
-        alert('Time log added successfully!');
+        toast.success('Time log added successfully!');
       }
       setShowAddModal(false);
       setEditingLog(null);
@@ -138,11 +139,11 @@ const TimeLogPage = () => {
     if (window.confirm('Are you sure you want to delete this time log?')) {
       try {
         await timeLogService.deleteTimeLog(id);
-        alert('Time log deleted successfully!');
+        toast.success('Time log deleted successfully!');
         fetchTimeLogs(dateFrom, dateTo);
         fetchTodayHours();
       } catch (error) {
-        alert('Failed to delete time log');
+        toast.error('Failed to delete time log');
       }
     }
   };

@@ -43,6 +43,25 @@ export const authService = {
     const response = await api.get('/auth/me/', config);
     return response.data;
   },
+  updateProfile: async (userData) => {
+    // If userData contains a file (avatar), we need to send it as FormData
+    let dataToSend = userData;
+    let config = {};
+
+    if (userData instanceof FormData) {
+        // Let the browser set the Content-Type with the boundary
+        // config = { headers: { 'Content-Type': 'multipart/form-data' } };
+    }
+
+    const response = await api.patch('/auth/me/', dataToSend, config);
+    // Update local storage if profile update is successful
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const updatedUser = { ...user, ...response.data };
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+    window.dispatchEvent(new Event('storage'));
+    window.dispatchEvent(new Event('user-update')); // Dispatch custom event
+    return response.data;
+  },
   registerEmployeeByAdmin: async (userData) => {
     const response = await api.post('/auth/admin/register/', userData);
     return response.data;

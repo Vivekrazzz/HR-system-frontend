@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { BrowserRouter as Router, Routes, Route, Link, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import CheckInPage from './pages/CheckInPage';
@@ -17,21 +17,12 @@ import ProjectDetailPage from './pages/ProjectDetailPage';
 import ProjectInvitationsPage from './pages/ProjectInvitationsPage';
 import TaskDetailPage from './pages/TaskDetailPage';
 import TimeLogPage from './pages/TimeLogPage';
+import ProfilePage from './pages/ProfilePage';
 import DashboardLayout from './components/DashboardLayout';
+import { Toaster } from "@/components/ui/sonner"
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('token'));
-
-  useEffect(() => {
-    const handleStorageChange = () => {
-      setIsAuthenticated(!!localStorage.getItem('token'));
-    };
-    window.addEventListener('storage', handleStorageChange);
-    // Remove interval, rely on storage event and manual state changes
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, []);
+  const { isAuthenticated } = useSelector((state) => state.auth);
 
   return (
     <Router>
@@ -53,7 +44,7 @@ function App() {
                   <Route path="projects/:id" element={<ProjectDetailPage />} />
                   <Route path="projects/:projectId/project/:taskId" element={<TaskDetailPage />} />
                   <Route path="invitations" element={<ProjectInvitationsPage />} />
-
+                  <Route path="profile" element={<ProfilePage />} />
                   <Route path="admin/manage" element={<ManageEmployeesPage />} />
                   <Route path="admin/edit/:id" element={<EditEmployeePage />} />
                   <Route path="admin/tasks" element={<AdminTasksPage />} />
@@ -66,6 +57,7 @@ function App() {
           } 
         />
       </Routes>
+      <Toaster />
     </Router>
   );
 }

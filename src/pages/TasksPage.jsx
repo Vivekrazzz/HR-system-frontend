@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { taskService } from '../services';
+import { toast } from "sonner";
 
 import {
   Card,
@@ -85,7 +86,7 @@ const TasksPage = () => {
             setIsCreateOpen(false);
             fetchTasks(); // Refresh list
         } catch (err) {
-            alert('Error creating task: ' + (err.response?.data?.detail || err.message || 'Unknown error'));
+            toast.error('Error creating task: ' + (err.response?.data?.detail || err.message || 'Unknown error'));
         } finally {
             setCreating(false);
         }
@@ -99,7 +100,7 @@ const TasksPage = () => {
                 setSelectedTask({ ...selectedTask, status: newStatus });
             }
         } catch (err) {
-            alert('Failed to update status');
+            toast.error('Failed to update status');
             console.error(err);
         }
     };

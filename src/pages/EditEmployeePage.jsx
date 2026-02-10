@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { authService } from '../services';
+import { toast } from "sonner";
 import LoadingSpinner from '../components/LoadingSpinner';
 
 import {
@@ -126,7 +127,7 @@ const EditEmployeePage = () => {
             navigate('/dashboard/admin/manage');
         } catch (err) {
             console.error('Failed to update employee:', err);
-            alert('Failed to update employee records.');
+            toast.error('Failed to update employee records.');
         } finally {
             setSaving(false);
         }

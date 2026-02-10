@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { authService } from '../services';
+import { useDispatch, useSelector } from 'react-redux';
+import { login, clearError } from '../store/slices/authSlice';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 import { Button } from "@/components/ui/button";
@@ -32,8 +33,9 @@ const loginSchema = z.object({
 });
 
 const LoginPage = () => {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const dispatch = useDispatch();
+  const { loading, error: reduxError } = useSelector((state) => state.auth);
+  const [localError, setLocalError] = useState('');
   const navigate = useNavigate();
 
   const form = useForm({
@@ -45,32 +47,19 @@ const LoginPage = () => {
   });
 
   const onSubmit = async (values) => {
-    setLoading(true);
-    setError('');
-    try {
-      await authService.login(values.email, values.password);
+    setLocalError('');
+    dispatch(clearError());
+    
+    const resultAction = await dispatch(login({ email: values.email, password: values.password }));
+    
+    if (login.fulfilled.match(resultAction)) {
       navigate('/dashboard');
-    } catch (err) {
-      console.error('Login error detailed:', err);
-      let errorMsg = 'Invalid email or password';
-      
-      if (!err.response) {
-        errorMsg = 'Cannot connect to server. Ensure the backend is running.';
-      } else if (err.response.status === 401) {
-        errorMsg = 'Incorrect email or password. Please try again.';
-      } else if (err.response.status === 500) {
-        errorMsg = 'Server Error (500). Please check the backend logs.';
-      } else if (err.response.data?.detail) {
-        errorMsg = err.response.data.detail;
-      } else if (err.response.data?.error) {
-        errorMsg = err.response.data.error;
-      }
-      
-      setError(errorMsg);
-    } finally {
-      setLoading(false);
+    } else {
+      setLocalError(resultAction.payload || 'Invalid email or password');
     }
   };
+
+  const error = localError || reduxError;
 
   if (loading) {
     return <LoadingSpinner message="Authenticating credentials..." fullPage />;
