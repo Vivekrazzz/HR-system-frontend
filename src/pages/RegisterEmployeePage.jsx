@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { authService } from '../services';
+import { authService, taskService } from '../services';
 
 import { Button } from "@/components/ui/button";
 import {
@@ -41,12 +41,34 @@ const registerSchema = z.object({
   designation: z.string().optional(),
   date_of_joining: z.string().optional(),
   role: z.enum(["employee", "admin"]),
+  manager: z.string().optional(),
+}).refine((data) => {
+  if (data.role === "employee" && (!data.manager || data.manager === "none")) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Manager is required for employees",
+  path: ["manager"]
 });
 
 const RegisterEmployeePage = () => {
     const [loading, setLoading] = useState(false);
+    const [employees, setEmployees] = useState([]);
     const [result, setResult] = useState(null);
     const [error, setError] = useState(null);
+
+    useEffect(() => {
+        const fetchEmployees = async () => {
+            try {
+                const data = await taskService.getAllEmployees();
+                setEmployees(data || []);
+            } catch (err) {
+                console.error("Failed to fetch employees for manager selection:", err);
+            }
+        };
+        fetchEmployees();
+    }, []);
 
     const form = useForm({
         resolver: zodResolver(registerSchema),
@@ -59,15 +81,30 @@ const RegisterEmployeePage = () => {
             designation: "",
             date_of_joining: new Date().toISOString().split('T')[0],
             role: "employee",
+            manager: "",
         },
     });
+    
+    const selectedRole = form.watch("role");
+
+    useEffect(() => {
+        if (selectedRole === "admin" || selectedRole === "manager") {
+            form.setValue("manager", "none");
+        }
+    }, [selectedRole, form]);
 
     const onSubmit = async (values) => {
         setLoading(true);
         setResult(null);
         setError(null);
         try {
-            const data = await authService.registerEmployeeByAdmin(values);
+            const dataToSubmit = { ...values };
+            // Convert empty string or "none" to null for the backend
+            if (dataToSubmit.manager === "" || dataToSubmit.manager === "none") {
+                dataToSubmit.manager = null;
+            }
+            
+            const data = await authService.registerEmployeeByAdmin(dataToSubmit);
             setResult(data);
             form.reset(); 
         } catch (err) {
@@ -226,9 +263,9 @@ const RegisterEmployeePage = () => {
                                     render={({ field }) => (
                                         <FormItem className="lg:col-span-2">
                                             <FormLabel>Role</FormLabel>
-                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <Select onValueChange={field.onChange} value={field.value}>
                                                 <FormControl>
-                                                    <SelectTrigger>
+                                                    <SelectTrigger className="bg-background">
                                                         <SelectValue placeholder="Select a role" />
                                                     </SelectTrigger>
                                                 </FormControl>
@@ -244,6 +281,44 @@ const RegisterEmployeePage = () => {
                                         </FormItem>
                                     )}
                                 />
+
+                                    <FormField
+                                        control={form.control}
+                                        name="manager"
+                                        render={({ field }) => (
+                                            <FormItem className="lg:col-span-2">
+                                                <FormLabel className={(selectedRole === 'admin' || selectedRole === 'manager') ? "text-muted-foreground" : ""}>
+                                                    Department Manager {selectedRole === 'employee' && <span className="text-destructive">*</span>}
+                                                </FormLabel>
+                                                <Select 
+                                                    onValueChange={field.onChange} 
+                                                    value={field.value || ""}
+                                                    disabled={selectedRole === 'admin' || selectedRole === 'manager'}
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger className="bg-background">
+                                                            <SelectValue placeholder={(selectedRole === 'admin' || selectedRole === 'manager') ? "No manager required" : "Select a manager"} />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="none">No Manager</SelectItem>
+                                                        {employees.filter(emp => emp.role === 'manager').map((emp) => (
+                                                            <SelectItem key={emp.id} value={emp.id}>
+                                                                {emp.first_name} {emp.last_name} - {emp.department || 'No Dept'}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormDescription>
+                                                    {(selectedRole === 'admin' || selectedRole === 'manager') 
+                                                        ? "Administrators and Managers do not require a reporting manager." 
+                                                        : "Select the manager this employee reports to (Required for Employees)."
+                                                    }
+                                                </FormDescription>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
                             </div>
 
                             <div className="flex justify-end">

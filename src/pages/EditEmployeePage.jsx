@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { authService } from '../services';
+import { authService, taskService } from '../services';
 import { toast } from "sonner";
 import LoadingSpinner from '../components/LoadingSpinner';
 
@@ -56,6 +56,15 @@ const editEmployeeSchema = z.object({
   date_of_joining: z.string().optional(),
   role: z.enum(["employee", "admin"]),
   password: z.string().optional(), // Optional for editing
+  manager: z.string().optional(),
+}).refine((data) => {
+  if (data.role === "employee" && (!data.manager || data.manager === "none")) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Manager is required for employees",
+  path: ["manager"]
 });
 
 const EditEmployeePage = () => {
@@ -63,6 +72,7 @@ const EditEmployeePage = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [employees, setEmployees] = useState([]);
 
     const form = useForm({
         resolver: zodResolver(editEmployeeSchema),
@@ -77,35 +87,51 @@ const EditEmployeePage = () => {
             date_of_joining: '',
             role: 'employee',
             password: '',
+            manager: '',
         },
     });
 
     useEffect(() => {
-        const fetchEmployee = async () => {
+        const fetchData = async () => {
             try {
-                const data = await authService.getEmployee(id);
+                const [employeeData, employeesList] = await Promise.all([
+                    authService.getEmployee(id),
+                    taskService.getAllEmployees()
+                ]);
+                
+                setEmployees(employeesList || []);
+                
                 form.reset({
-                    first_name: data.first_name || '',
-                    last_name: data.last_name || '',
-                    email: data.email || '',
-                    role: data.role || 'employee',
-                    employee_id: data.employee_id || '',
-                    phone: data.phone || '',
-                    department: data.department || '',
-                    designation: data.designation || '',
-                    date_of_joining: data.date_of_joining || '',
-                    password: '', // Keep blank unless admin wants to change it
+                    first_name: employeeData.first_name || '',
+                    last_name: employeeData.last_name || '',
+                    email: employeeData.email || '',
+                    role: employeeData.role || 'employee',
+                    employee_id: employeeData.employee_id || '',
+                    phone: employeeData.phone || '',
+                    department: employeeData.department || '',
+                    designation: employeeData.designation || '',
+                    date_of_joining: employeeData.date_of_joining || '',
+                    password: '',
+                    manager: employeeData.manager || '',
                 });
             } catch (err) {
-                console.error('Error fetching employee:', err);
+                console.error('Error fetching data:', err);
                 navigate('/dashboard/admin/manage');
             } finally {
                 setLoading(false);
             }
         };
 
-        fetchEmployee();
+        fetchData();
     }, [id, form, navigate]);
+
+    const selectedRole = form.watch("role");
+
+    useEffect(() => {
+        if (selectedRole === "admin" || selectedRole === "manager") {
+            form.setValue("manager", "none");
+        }
+    }, [selectedRole, form]);
 
     const onUpdateSubmit = async (values) => {
         setSaving(true);
@@ -116,9 +142,9 @@ const EditEmployeePage = () => {
                 delete dataToUpdate.password;
             }
 
-            // Convert empty strings to null for better backend compatibility
-            ['phone', 'department', 'designation', 'date_of_joining', 'employee_id'].forEach(key => {
-                if (dataToUpdate[key] === "") {
+            // Convert empty strings and "none" to null for better backend compatibility
+            ['phone', 'department', 'designation', 'date_of_joining', 'employee_id', 'manager'].forEach(key => {
+                if (dataToUpdate[key] === "" || dataToUpdate[key] === "none") {
                     dataToUpdate[key] = null;
                 }
             });
@@ -268,6 +294,43 @@ const EditEmployeePage = () => {
                                                         <SelectItem value="admin">Administrator</SelectItem>
                                                     </SelectContent>
                                                 </Select>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="manager"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className={`text-xs font-black uppercase tracking-wider opacity-70 ${(selectedRole === 'admin' || selectedRole === 'manager') ? "opacity-30" : ""}`}>
+                                                    Reporting Manager {selectedRole === 'employee' && <span className="text-destructive">*</span>}
+                                                </FormLabel>
+                                                <Select 
+                                                    onValueChange={field.onChange} 
+                                                    value={field.value || ""}
+                                                    disabled={selectedRole === 'admin' || selectedRole === 'manager'}
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger className="rounded-xl bg-background/50 border-primary/10 h-10">
+                                                            <SelectValue placeholder={(selectedRole === 'admin' || selectedRole === 'manager') ? "Not required" : "Select Manager"} />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent className="rounded-xl border-none shadow-2xl">
+                                                        <SelectItem value="none">No Manager</SelectItem>
+                                                        {employees.filter(emp => emp.role === 'manager' && emp.id !== id).map((emp) => (
+                                                            <SelectItem key={emp.id} value={emp.id}>
+                                                                {emp.first_name} {emp.last_name} - {emp.department || 'No Dept'}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormDescription>
+                                                    {(selectedRole === 'admin' || selectedRole === 'manager') 
+                                                        ? "Administrators and Managers do not require a reporting manager." 
+                                                        : "Select the manager this employee reports to (Required for Employees)."
+                                                    }
+                                                </FormDescription>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
